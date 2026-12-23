@@ -2,6 +2,12 @@
 
 A tray switch that keeps a Windows laptop awake with the lid closed, so Claude Code stays reachable from a phone.
 
+**Not yet run on a Windows machine.** Run the self-test below first.
+
+![The Windows tray menu with All-in Mode off and on](../docs/windows-menu.svg)
+
+*Illustration drawn from the code, not a screenshot.*
+
 1. Copy this folder to the Windows laptop.
 2. Run `Self-test.cmd`. It changes the lid and sleep settings for about a second, puts them back, and prints PASS or FAIL.
 3. Run `All-in Mode.cmd`, then right-click the bolt icon near the clock (it may be under the ^ arrow) to turn the mode on.
