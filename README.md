@@ -4,20 +4,40 @@ Close your laptop, walk away, and keep using your coding agent from your phone.
 
 ![Mockup of a phone showing a finished coding task beside a closed laptop](docs/mockup-phone-and-laptop.jpg)
 
-*Mockup. The chat is a shortened version of a real test, shown in a generic app. Your agent's app will look different.*
-
-All-in Mode is a small switch that keeps a laptop awake with the lid closed. Your phone connects
+All-in Mode is a small switch for macOS and Windows that keeps a laptop awake with the lid closed. Your phone connects
 through the agent's own remote feature, so there is no extra server to run. It works with Claude Code, Codex,
 Grok Build (formerly Cursor), GitHub Copilot CLI, OpenCode and Antigravity.
 
+## What it looks like
+
+| macOS: menu bar | Windows: system tray |
+|:---:|:---:|
+| ![Mockup of a Mac desktop with the All-in Mode menu open](docs/mockup-mac.jpg) | ![Mockup of a Windows desktop with the All-in Mode tray menu open](docs/mockup-windows.jpg) |
+| **Tested** on macOS 27.2 with Claude Code: over 20 minutes on battery with the lid closed, no sleep | **Not yet run on a Windows machine.** Run the self-test first |
+
+<details>
+<summary>The menus up close, off and on</summary>
+
+**macOS**
+
+![The macOS menu with All-in Mode off and on](docs/mac-menu.svg)
+
+**Windows**
+
+![The Windows tray menu with All-in Mode off and on](docs/windows-menu.svg)
+
+</details>
+
+*All pictures are generated from the apps' real menu text. They are mockups, not screenshots, and your agent's phone app
+will look different from the one shown.*
+
+## How it works
+
 ![With All-in Mode on, a phone reaches the closed laptop through the agent's servers. With it off, the laptop sleeps.](docs/how-it-works.svg)
 
-| Version | Status |
-|---|---|
-| macOS (menu bar) | Tested on macOS 27.2: with Claude Code, on battery with the lid closed for over 20 minutes, no sleep |
-| Windows (tray) | Written but **not yet run on a Windows machine**. See [`windows/`](windows/README.md) |
+## Set up
 
-## Set up on a Mac
+### macOS
 
 You need Xcode's command line tools (`xcode-select --install`).
 
@@ -30,22 +50,19 @@ open "All-in Mode.app"
 
 A bolt icon appears in the menu bar.
 
-![Mockup of a Mac desktop with the All-in Mode menu open](docs/mockup-mac.jpg)
+### Windows
 
-The icon and menu change when the mode is on:
-
-![The macOS menu with All-in Mode off and on](docs/mac-menu.svg)
-
-*Both pictures are generated from the app's real menu text. They are not screenshots, so details may look slightly different on your Mac.*
+1. Download this repo (**Code > Download ZIP**), unzip it and open the `windows` folder.
+2. Run `Self-test.cmd`. It changes the lid and sleep settings for about a second, puts them back, and prints PASS or FAIL.
+3. If it passes, run `All-in Mode.cmd`. A bolt icon appears near the clock. It may be under the **^** arrow.
 
 ## Use it
 
 1. **Connect your phone** to your agent. See [Connect your agent](#connect-your-agent).
-2. **Pick a time limit** in the bolt menu. The default is 4 hours.
-3. **Choose "Turn All-in mode on…"** and enter your Mac password.
-4. **Close the lid** and carry on from your phone.
-
-When you open the lid, the menu says whether the Mac stayed awake.
+2. **Open the menu:** click the bolt on a Mac, or right-click it on Windows.
+3. **Pick a time limit.** The default is 4 hours.
+4. **Turn All-in mode on.** A Mac asks for your password.
+5. **Close the lid** and carry on from your phone.
 
 The laptop still needs internet. On the move, connect it to your phone's hotspot before you close the lid.
 
@@ -75,17 +92,23 @@ or SSH over a private network such as Tailscale.
 
 ## Good to know
 
-- Normal sleep comes back when you switch off, the app quits, the battery reaches 15% while unplugged, or the time limit passes.
-- It asks for an admin password because it runs `pmset -a disablesleep 1`. Turning off needs no password.
+Normal sleep comes back when you switch off, the app quits, the battery reaches 15% while unplugged, or the time limit
+passes.
+
+| | macOS | Windows |
+|---|---|---|
+| **What it changes** | `pmset -a disablesleep 1` | Lid-close action and sleep timer, saved first and put back afterwards |
+| **Admin password** | Needed to turn on, not to turn off | Not normally needed |
+| **After a crash or power loss** | Open the app and choose "Restore normal sleep", or run `sudo pmset -a disablesleep 0` | Restores itself at the next sign-in, or run `powershell -ExecutionPolicy Bypass -File AllInMode.ps1 -Restore` |
+| **Did it stay awake?** | The menu tells you when you open the lid | The log notes if the laptop slept |
+| **Log** | `~/Library/Logs/AllInMode.log` | `%LOCALAPPDATA%\AllInMode\AllInMode.log` |
+| **Tests** | `./test.sh` uses a fake `pmset` and leaves your settings alone | `Self-test.cmd` |
+
 - A laptop that is shut down can't be reached.
 - A closed laptop doing heavy work gets warm. Give it some airflow.
 - On a work laptop, check that your IT team allows this.
-- Log: `~/Library/Logs/AllInMode.log`
-
-If the Mac loses power or crashes while the mode is on, sleep may still be disabled afterwards.
-Open the app and choose "Restore normal sleep", or run `sudo pmset -a disablesleep 0`.
-
-`./test.sh` checks the safety cut-offs against a fake `pmset`, without changing your settings.
+- **Windows with Modern Standby:** some newer laptops sleep on lid-close even when set to "do nothing", especially on
+  battery. Test yours before relying on it. `powercfg /a` shows whether it uses "Standby (S0 Low Power Idle)".
 
 ## Licence
 
