@@ -9,6 +9,8 @@ if [ "\$2" = batt ]; then cat "$T/batt"; else echo "\$3" > "$T/state"; fi
 P
 chmod +x "$T/pmset"
 FAIL=0
+GOT=$(printf '/Applications/Cursor.app/Contents/MacOS/Cursor\n/usr/local/bin/codex\nclaude\n/Applications/Claude.app/Contents/MacOS/Claude\n/x/Claude Helper\n/usr/bin/cursord\n' | "$BIN" --agents)
+if [ "$GOT" = "Claude, Codex, Cursor" ]; then echo "ok   detects agents"; else echo "FAIL detects agents ($GOT)"; FAIL=1; fi
 batt() { printf "Now drawing from '%s'\n -InternalBattery-0 (id=1234567)\t%s%%; discharging; 2:04 remaining\n" "$1" "$2" > "$T/batt"; }
 check() { local s; s=$(cat "$T/state"); if [ "$s" = "$2" ]; then echo "ok   $1"; else echo "FAIL $1 (state $s, wanted $2)"; FAIL=1; fi; }
 start() { touch "$T/a flag"; /bin/bash -c "$("$BIN" --print-watchdog "$T/pmset" "$T/a flag" "$1" 15 "$2")"; }

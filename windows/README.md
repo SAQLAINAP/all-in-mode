@@ -1,6 +1,7 @@
 # All-in Mode for Windows
 
-A tray switch that keeps a Windows laptop awake with the lid closed, so Claude Code stays reachable from a phone.
+A tray switch that keeps a Windows laptop awake with the lid closed, so your coding agent stays reachable from a phone.
+The [main README](../README.md#connect-your-agent) shows how to connect each agent.
 
 **Not yet run on a Windows machine.** Run the self-test below first.
 

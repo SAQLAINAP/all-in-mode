@@ -1,5 +1,5 @@
 // All-in Mode: a menu bar switch that keeps this Mac awake with the lid closed,
-// so Claude Code stays reachable from a phone.
+// so coding agents such as Claude Code, Codex and Grok Build stay reachable from a phone.
 //
 // macOS only allows this through `pmset disablesleep`, which needs root. Turning the
 // mode on asks for an admin password once and starts a small root watchdog. The watchdog
@@ -8,6 +8,23 @@
 import AppKit
 
 let batteryFloor = 15
+
+/// Process names, lowercased, of the coding agents shown in the menu. Display only:
+/// the mode keeps the whole Mac awake, whichever agent is in use.
+let agentNames = [
+    "claude": "Claude", "chatgpt": "ChatGPT", "codex": "Codex",
+    "cursor": "Cursor", "cursor-agent": "Cursor", "grok build": "Grok Build", "grok": "Grok Build",
+    "copilot": "Copilot", "opencode": "OpenCode", "antigravity": "Antigravity", "agy": "Antigravity",
+]
+
+func agents(in processList: String) -> [String] {
+    let found = processList.split(separator: "\n").compactMap { line in
+        line.split(separator: "/").last.flatMap {
+            agentNames[$0.trimmingCharacters(in: .whitespaces).lowercased()]
+        }
+    }
+    return Set(found).sorted()
+}
 
 func shellQuote(_ s: String) -> String { "'" + s.replacingOccurrences(of: "'", with: "'\\''") + "'" }
 
@@ -49,7 +66,8 @@ func run(_ path: String, _ args: [String]) -> (code: Int32, out: String) {
 }
 
 struct Snapshot {
-    var sleepDisabled = false, lidClosed = false, onBattery = false, claudeRunning = false
+    var sleepDisabled = false, lidClosed = false, onBattery = false
+    var agentsRunning: [String] = []
     var battery = 100
 
     static func take() -> Snapshot {
@@ -63,7 +81,7 @@ struct Snapshot {
         }
         s.lidClosed = run("/usr/sbin/ioreg", ["-r", "-k", "AppleClamshellState", "-d", "1"]).out
             .contains("\"AppleClamshellState\" = Yes")
-        s.claudeRunning = NSWorkspace.shared.runningApplications.contains { $0.localizedName == "Claude" }
+        s.agentsRunning = agents(in: run("/bin/ps", ["-Axo", "comm="]).out)
         return s
     }
 }
@@ -183,7 +201,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         menu.addItem(.separator())
         add("Battery \(snap.battery)%\(snap.onBattery ? "" : ", plugged in") (turns off at \(batteryFloor)%)")
-        add(snap.claudeRunning ? "Claude app is running" : "Claude app is not running")
+        add(snap.agentsRunning.isEmpty ? "No coding agent detected" : "Running: " + snap.agentsRunning.joined(separator: ", "))
         if let n = note { add(n) }
         menu.addItem(.separator())
         for h in [1, 4, 8, 0] {
@@ -260,6 +278,11 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
 if CommandLine.arguments.count == 7, CommandLine.arguments[1] == "--print-watchdog" {
     let a = CommandLine.arguments
     print(watchdogScript(pmset: a[2], flag: a[3], appPID: Int32(a[4])!, floor: Int(a[5])!, limit: Int(a[6])!, poll: 1))
+    exit(0)
+}
+
+if CommandLine.arguments.dropFirst().first == "--agents" {
+    print(agents(in: String(decoding: FileHandle.standardInput.readDataToEndOfFile(), as: UTF8.self)).joined(separator: ", "))
     exit(0)
 }
 

@@ -1,5 +1,5 @@
 # All-in Mode for Windows: a tray switch that keeps a laptop awake with the lid closed,
-# so Claude Code stays reachable from a phone.
+# so coding agents such as Claude Code, Codex and Grok Build stay reachable from a phone.
 #
 # Turning on saves the current lid and sleep settings, then sets both to "do nothing".
 # The saved settings come back when you switch off, exit, hit the battery floor or reach the
@@ -17,6 +17,12 @@ param(
 $ErrorActionPreference = 'Stop'
 
 $BatteryFloor = 15
+# Process names of the coding agents shown in the menu. Display only: the mode keeps the whole laptop awake.
+$AgentNames = @{
+    'claude' = 'Claude'; 'chatgpt' = 'ChatGPT'; 'codex' = 'Codex'
+    'cursor' = 'Cursor'; 'cursor-agent' = 'Cursor'; 'grok build' = 'Grok Build'; 'grok' = 'Grok Build'
+    'copilot' = 'Copilot'; 'opencode' = 'OpenCode'; 'antigravity' = 'Antigravity'; 'agy' = 'Antigravity'
+}
 $SavedFile = Join-Path $StateDir 'saved-settings.json'
 $LogFile = Join-Path $StateDir 'AllInMode.log'
 $RunOnceKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\RunOnce'
@@ -211,6 +217,8 @@ function Update-Menu {
     [void]$menu.Items.Add('-')
     $b = Get-Battery
     if ($b.Percent -le 100) { Add-Item "Battery $($b.Percent)% (turns off at $BatteryFloor% when unplugged)" $null }
+    $agents = @(Get-Process | ForEach-Object { $AgentNames[$_.ProcessName] } | Where-Object { $_ } | Sort-Object -Unique)
+    if ($agents.Count) { Add-Item "Running: $($agents -join ', ')" $null } else { Add-Item 'No coding agent detected' $null }
     if ($S.Note) { Add-Item $S.Note $null }
     [void]$menu.Items.Add('-')
     foreach ($h in 1, 4, 8, 0) {
