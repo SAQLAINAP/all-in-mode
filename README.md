@@ -1,5 +1,7 @@
 # All-in Mode
 
+[![Tests](https://github.com/SAQLAINAP/all-in-mode/actions/workflows/test.yml/badge.svg)](https://github.com/SAQLAINAP/all-in-mode/actions/workflows/test.yml)
+
 Close your laptop, walk away, and keep using your coding agent from your phone.
 
 ![Mockup of a phone showing a finished coding task beside a closed laptop](docs/mockup-phone-and-laptop.jpg)
@@ -13,7 +15,7 @@ Grok Build (formerly Cursor), GitHub Copilot CLI, OpenCode and Antigravity.
 | macOS: menu bar | Windows: system tray |
 |:---:|:---:|
 | ![Mockup of a Mac desktop with the All-in Mode menu open](docs/mockup-mac.jpg) | ![Mockup of a Windows desktop with the All-in Mode tray menu open](docs/mockup-windows.jpg) |
-| **Tested** on macOS 27.2 with Claude Code: over 20 minutes on battery with the lid closed, no sleep | **Not yet run on a Windows machine.** Run the self-test first |
+| **Tested** on macOS 27.2 with Claude Code: over 20 minutes on battery with the lid closed, no sleep | **Tests pass on a Windows Server machine at GitHub.** Not yet tried on a real laptop with the lid closed, so run the self-test first |
 
 <details>
 <summary>The menus up close, off and on</summary>
@@ -105,7 +107,7 @@ passes. The Mac app also switches off if the Mac overheats. If that happens with
 | **Time left in the menu** | Yes | Not yet |
 | **Open at login** | Tick it in the menu | Not yet |
 | **Log** | `~/Library/Logs/AllInMode.log` | `%LOCALAPPDATA%\AllInMode\AllInMode.log` |
-| **Tests** | `./test.sh` uses a fake `pmset` and leaves your settings alone | `Self-test.cmd` |
+| **Tests** | `./test.sh` uses a fake `pmset` and leaves your settings alone | `Self-test.cmd`. `windows/test.ps1` also starts the real app and checks that it recovers from a crash |
 
 - A laptop that is shut down can't be reached.
 - A closed laptop doing heavy work gets warm. Give it some airflow.

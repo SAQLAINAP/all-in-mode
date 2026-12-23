@@ -28,6 +28,7 @@ $SavedFile = Join-Path $StateDir 'saved-settings.json'
 $LogFile = Join-Path $StateDir 'AllInMode.log'
 $RunOnceKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\RunOnce'
 $RunOnceName = 'AllInModeRestore'
+$MutexName = 'Local\AllInMode'
 $Lid = @('SUB_BUTTONS', 'LIDACTION')
 $Idle = @('SUB_SLEEP', 'STANDBYIDLE')
 
@@ -103,7 +104,17 @@ if ($Watch) {
     Restore-Settings
     exit 0
 }
-if ($Restore) { Restore-Settings; exit 0 }
+if ($Restore) {
+    # Shortly after sign-in, Windows can run a RunOnce entry the moment the app adds it.
+    $running = $null
+    if ([System.Threading.Mutex]::TryOpenExisting($MutexName, [ref]$running)) {
+        Write-Log 'Restore skipped: All-in Mode is running'
+        Write-Host 'All-in Mode is running. Turn it off from its icon near the clock.'
+        exit 0
+    }
+    Restore-Settings
+    exit 0
+}
 
 if ($SelfTest) {
     # Changes the real settings for about a second, then puts them back.
@@ -125,7 +136,7 @@ Add-Type -Namespace AllIn -Name Native -MemberDefinition '[DllImport("kernel32.d
 $ES_CONTINUOUS = [uint32]2147483648
 $ES_STAY_AWAKE = [uint32]2147483649  # ES_CONTINUOUS | ES_SYSTEM_REQUIRED
 
-$mutex = New-Object System.Threading.Mutex($false, 'Local\AllInMode')
+$mutex = New-Object System.Threading.Mutex($false, $MutexName)
 $first = $false
 try { $first = $mutex.WaitOne(0) } catch [System.Threading.AbandonedMutexException] { $first = $true }
 if (-not $first) {
@@ -172,14 +183,20 @@ function Show-Note([string]$Text) {
     $tray.ShowBalloonTip(5000, 'All-in Mode', $Text, 'Info')
 }
 
+# Windows deletes a RunOnce entry when it runs it, so this is also called while the mode is on.
+function Set-SignInRestore {
+    if (-not (Test-Path $RunOnceKey)) { [void](New-Item $RunOnceKey -Force) }
+    if ((Get-Item $RunOnceKey).GetValue($RunOnceName)) { return }
+    Set-ItemProperty -Path $RunOnceKey -Name $RunOnceName -Value ('powershell.exe ' + (Get-SelfArguments '-Restore'))
+}
+
 function Enable-AllIn {
     try {
         Set-StayAwake
         $S.On = $true
         $S.Since = Get-Date
         $S.LastTick = Get-Date
-        if (-not (Test-Path $RunOnceKey)) { [void](New-Item $RunOnceKey -Force) }
-        Set-ItemProperty -Path $RunOnceKey -Name $RunOnceName -Value ('powershell.exe ' + (Get-SelfArguments '-Restore'))
+        Set-SignInRestore
         if (-not $S.Watcher) {
             Start-Process powershell.exe -WindowStyle Hidden -ArgumentList (Get-SelfArguments "-Watch $PID")
             $S.Watcher = $true
@@ -247,6 +264,7 @@ $timer.Add_Tick({
     if (-not $S.On) { return }
     # A long gap between ticks means the laptop slept.
     if ($gap -gt 30) { Show-Note ('Warning: the laptop slept for about {0:N1} min' -f ($gap / 60)) }
+    try { Set-SignInRestore } catch { Write-Log "Could not schedule the restore: $($_.Exception.Message)" }
     $b = Get-Battery
     if ($S.Hours -and ($now - $S.Since).TotalHours -ge $S.Hours) { Disable-AllIn 'Turned off: time limit reached' }
     elseif ($b.Unplugged -and $b.Percent -le $BatteryFloor) { Disable-AllIn "Turned off: battery at $($b.Percent)%" }

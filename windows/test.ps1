@@ -26,9 +26,12 @@ Write-Host "before: $before"
 $app = Start-Process powershell.exe -PassThru -RedirectStandardError "$env:TEMP\allin-err.txt" `
     -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$script`" -On"
 Check 'mode turns on' (Wait-For { (Get-Values) -eq $zero })
-Start-Sleep -Seconds 8
+Start-Sleep -Seconds 12
 Check 'tray app keeps running' (-not $app.HasExited)
+Check 'mode stays on' ((Get-Values) -eq $zero)
 Check 'restore is scheduled for the next sign-in' ([bool](Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\RunOnce' -ErrorAction SilentlyContinue).AllInModeRestore)
+& powershell.exe -NoProfile -ExecutionPolicy Bypass -File $script -Restore
+Check 'sign-in restore leaves a running app alone' ((Get-Values) -eq $zero)
 Stop-Process -Id $app.Id -Force -ErrorAction SilentlyContinue
 Check 'settings come back after a crash' (Wait-For { (Get-Values) -eq $before -and -not (Test-Path "$state\saved-settings.json") })
 Write-Host "after:  $(Get-Values)"
