@@ -6,6 +6,7 @@
 // restores normal sleep when: you switch off, this app exits, the battery runs low, or
 // the time limit passes. Turning off therefore needs no password.
 import AppKit
+import ServiceManagement
 
 let batteryFloor = 15
 
@@ -16,6 +17,27 @@ let agentNames = [
     "cursor": "Cursor", "cursor-agent": "Cursor", "grok build": "Grok Build", "grok": "Grok Build",
     "copilot": "Copilot", "opencode": "OpenCode", "antigravity": "Antigravity", "agy": "Antigravity",
 ]
+
+/// macOS reports "serious" under heavy but normal load, so that only counts once it lasts.
+let hotGrace: TimeInterval = 120
+
+func isHot(_ state: ProcessInfo.ThermalState) -> Bool { state == .serious || state == .critical }
+
+func tooHot(_ state: ProcessInfo.ThermalState, for seconds: TimeInterval) -> Bool {
+    state == .critical || (state == .serious && seconds >= hotGrace)
+}
+
+func hasExternalDisplay() -> Bool {
+    var ids = [CGDirectDisplayID](repeating: 0, count: 16), count: UInt32 = 0
+    CGGetOnlineDisplayList(16, &ids, &count)
+    return ids.prefix(Int(count)).contains { CGDisplayIsBuiltin($0) == 0 }
+}
+
+func timeLeft(_ seconds: TimeInterval) -> String {
+    let minutes = max(0, Int((seconds / 60).rounded(.up)))
+    if minutes < 60 { return "\(minutes) min" }
+    return minutes % 60 == 0 ? "\(minutes / 60) h" : "\(minutes / 60) h \(minutes % 60) min"
+}
 
 func agents(in processList: String) -> [String] {
     let found = processList.split(separator: "\n").compactMap { line in
@@ -102,6 +124,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     var lidClosedAt: Date?
     var lastTick: Date?
     var longestGap: TimeInterval = 0
+    var hotSince: Date?
 
     var hours: Int {
         get { UserDefaults.standard.object(forKey: "hours") as? Int ?? 4 }
@@ -144,8 +167,17 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 : s.onBattery && s.battery <= batteryFloor ? "Turned off: battery at \(s.battery)%"
                 : "Turned off by the system"
             write(note!)
-            removeFlag()
+            endAutomatically()
         }
+
+        let heat = ProcessInfo.processInfo.thermalState
+        hotSince = isHot(heat) ? hotSince ?? now : nil
+        if flag != nil && !busy, let since = hotSince, tooHot(heat, for: now.timeIntervalSince(since)) {
+            note = "Turned off: the Mac was too hot"
+            write(note!)
+            endAutomatically()
+        }
+
         if s.lidClosed && !wasClosed {
             lidClosedAt = now
             longestGap = 0
@@ -160,6 +192,32 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
             lidClosedAt = nil
         }
         draw()
+    }
+
+    /// After an automatic switch-off with the lid shut, nobody is there to put the Mac to sleep.
+    func endAutomatically() {
+        busy = true
+        removeFlag()
+        queue.async {
+            let s = self.waitForNormalSleep()
+            // A closed Mac with an external display is in use, so leave that one awake.
+            let sleepNow = !s.sleepDisabled && s.lidClosed && !hasExternalDisplay()
+            DispatchQueue.main.async {
+                self.busy = false
+                self.apply(s)
+                if sleepNow {
+                    self.write("Lid is closed, going to sleep")
+                    self.queue.async { run("/usr/bin/pmset", ["sleepnow"]) }
+                }
+            }
+        }
+    }
+
+    /// Blocks until the watchdog has restored sleep, for up to 10 seconds. Call on `queue`.
+    func waitForNormalSleep() -> Snapshot {
+        var s = Snapshot.take()
+        for _ in 0..<10 where s.sleepDisabled { Thread.sleep(forTimeInterval: 1); s = Snapshot.take() }
+        return s
     }
 
     func write(_ line: String) {
@@ -200,6 +258,11 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
             add("Sleep is still disabled. Restore normal sleep…", #selector(restore))
         }
         menu.addItem(.separator())
+        if flag != nil, let start = startedAt {
+            add(hours == 0 ? "On, no time limit"
+                : "On, \(timeLeft(Double(hours * 3600) - Date().timeIntervalSince(start))) left")
+        }
+        if hotSince != nil { add("The Mac is running hot") }
         add("Battery \(snap.battery)%\(snap.onBattery ? "" : ", plugged in") (turns off at \(batteryFloor)%)")
         add(snap.agentsRunning.isEmpty ? "No coding agent detected" : "Running: " + snap.agentsRunning.joined(separator: ", "))
         if let n = note { add(n) }
@@ -208,11 +271,22 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
             add(h == 0 ? "No time limit" : "Turn off after \(h) h", flag == nil ? #selector(setHours) : nil, on: hours == h, tag: h)
         }
         menu.addItem(.separator())
+        add("Open at login", #selector(toggleLogin), on: SMAppService.mainApp.status == .enabled)
         add("Show log", #selector(showLog))
         add("Quit", #selector(quit))
     }
 
     @objc func setHours(_ s: NSMenuItem) { hours = s.tag }
+    @objc func toggleLogin() {
+        let login = SMAppService.mainApp
+        do {
+            if login.status == .enabled { try login.unregister() } else { try login.register() }
+        } catch {
+            note = "Could not change Open at login"
+            write("\(note!): \(error.localizedDescription)")
+        }
+        if login.status == .requiresApproval { SMAppService.openSystemSettingsLoginItems() }
+    }
     @objc func showLog() { NSWorkspace.shared.activateFileViewerSelecting([log]) }
     @objc func quit() { NSApp.terminate(nil) }
 
@@ -245,8 +319,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         write("Mode off")
         // Wait for the watchdog to restore sleep before allowing another switch-on.
         queue.async {
-            var s = Snapshot.take()
-            for _ in 0..<10 where s.sleepDisabled { Thread.sleep(forTimeInterval: 1); s = Snapshot.take() }
+            let s = self.waitForNormalSleep()
             DispatchQueue.main.async { self.busy = false; self.apply(s) }
         }
     }
@@ -283,6 +356,15 @@ if CommandLine.arguments.count == 7, CommandLine.arguments[1] == "--print-watchd
 
 if CommandLine.arguments.dropFirst().first == "--agents" {
     print(agents(in: String(decoding: FileHandle.standardInput.readDataToEndOfFile(), as: UTF8.self)).joined(separator: ", "))
+    exit(0)
+}
+if CommandLine.arguments.count == 4, CommandLine.arguments[1] == "--heat" {
+    let state = ProcessInfo.ThermalState(rawValue: Int(CommandLine.arguments[2])!)!
+    print(tooHot(state, for: Double(CommandLine.arguments[3])!))
+    exit(0)
+}
+if CommandLine.arguments.count == 3, CommandLine.arguments[1] == "--time-left" {
+    print(timeLeft(Double(CommandLine.arguments[2])!))
     exit(0)
 }
 

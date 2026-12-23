@@ -93,7 +93,7 @@ or SSH over a private network such as Tailscale.
 ## Good to know
 
 Normal sleep comes back when you switch off, the app quits, the battery reaches 15% while unplugged, or the time limit
-passes.
+passes. The Mac app also switches off if the Mac overheats. If that happens with the lid closed, the Mac goes to sleep.
 
 | | macOS | Windows |
 |---|---|---|
@@ -101,6 +101,9 @@ passes.
 | **Admin password** | Needed to turn on, not to turn off | Not normally needed |
 | **After a crash or power loss** | Open the app and choose "Restore normal sleep", or run `sudo pmset -a disablesleep 0` | Restores itself at the next sign-in, or run `powershell -ExecutionPolicy Bypass -File AllInMode.ps1 -Restore` |
 | **Did it stay awake?** | The menu tells you when you open the lid | The log notes if the laptop slept |
+| **Heat cut-off** | At once if macOS reports critical heat, or after 2 minutes of serious heat | Not yet |
+| **Time left in the menu** | Yes | Not yet |
+| **Open at login** | Tick it in the menu | Not yet |
 | **Log** | `~/Library/Logs/AllInMode.log` | `%LOCALAPPDATA%\AllInMode\AllInMode.log` |
 | **Tests** | `./test.sh` uses a fake `pmset` and leaves your settings alone | `Self-test.cmd` |
 
