@@ -5,9 +5,11 @@ The [main README](../README.md#connect-your-agent) shows how to connect each age
 
 **Not yet run on a Windows machine.** Run the self-test below first.
 
+![Mockup of a Windows desktop with the All-in Mode tray menu open](../docs/mockup-windows.jpg)
+
 ![The Windows tray menu with All-in Mode off and on](../docs/windows-menu.svg)
 
-*Illustration drawn from the code, not a screenshot.*
+*Both pictures are generated from the menu text in the code. They are not screenshots.*
 
 1. Copy this folder to the Windows laptop.
 2. Run `Self-test.cmd`. It changes the lid and sleep settings for about a second, puts them back, and prints PASS or FAIL.

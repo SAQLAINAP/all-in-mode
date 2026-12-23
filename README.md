@@ -2,6 +2,10 @@
 
 Close your laptop, walk away, and keep using your coding agent from your phone.
 
+![Mockup of a phone showing a finished coding task beside a closed laptop](docs/mockup-phone-and-laptop.jpg)
+
+*Mockup. The chat is a shortened version of a real test, shown in a generic app. Your agent's app will look different.*
+
 All-in Mode is a small switch that keeps a laptop awake with the lid closed. Your phone connects
 through the agent's own remote feature, so there is no extra server to run. It works with Claude Code, Codex,
 Grok Build (formerly Cursor), GitHub Copilot CLI, OpenCode and Antigravity.
@@ -26,9 +30,13 @@ open "All-in Mode.app"
 
 A bolt icon appears in the menu bar.
 
+![Mockup of a Mac desktop with the All-in Mode menu open](docs/mockup-mac.jpg)
+
+The icon and menu change when the mode is on:
+
 ![The macOS menu with All-in Mode off and on](docs/mac-menu.svg)
 
-*Illustration, not a screenshot. Details may look slightly different on your Mac.*
+*Both pictures are generated from the app's real menu text. They are not screenshots, so details may look slightly different on your Mac.*
 
 ## Use it
 
