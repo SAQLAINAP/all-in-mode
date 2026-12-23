@@ -8,6 +8,7 @@
 #
 # Works in Windows PowerShell 5.1. Keep this file ASCII: 5.1 misreads UTF-8 without a BOM.
 param(
+    [switch]$On,  # start with the mode already on
     [switch]$Restore,
     [int]$Watch = 0,
     [switch]$SelfTest,
@@ -257,5 +258,6 @@ Update-Menu
 Update-Tray
 $tray.Visible = $true
 $timer.Start()
+if ($On) { Enable-AllIn }
 [System.Windows.Forms.Application]::Run()
 $tray.Dispose()

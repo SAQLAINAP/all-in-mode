@@ -1,0 +1,24 @@
+name: Tests
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  macos:
+    runs-on: macos-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: ./build.sh
+      - run: ./test.sh
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      # "powershell" is Windows PowerShell 5.1, the version every Windows laptop has.
+      - name: Self-test
+        shell: powershell
+        run: ./windows/AllInMode.ps1 -SelfTest
+      - name: Tray app and crash recovery
+        shell: powershell
+        run: ./windows/test.ps1
